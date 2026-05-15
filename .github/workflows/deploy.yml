@@ -1,0 +1,48 @@
+# .github/workflows/deploy.yml
+# Used for Phase 7 (unsupported language fallback) test.
+# The agent should fall back to plain-text chunking for YAML and Dockerfile.
+
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+
+env:
+  # ISSUE: Hardcoded staging URL
+  STAGING_URL: "http://staging.internal.example.com:8000"
+  # ISSUE: Debug mode left on
+  DEBUG: "true"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest tests/ -v
+        # ISSUE: No failure threshold — 0 tests collected still exits 0
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Deploy to Railway
+        run: railway up --service cicd-review-agent
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          # ISSUE: No staging gate before production deploy
